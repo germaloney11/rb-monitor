@@ -1,0 +1,58 @@
+name: Pushover BOOK DROP alert
+
+# Triggered by Muse via the GitHub API the moment a new Red Books
+# BOOK DROP post is detected. Sends a Pushover notification using
+# repository secrets; the keys never leave GitHub.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   PUSHOVER_TOKEN  - Pushover application API token
+#   PUSHOVER_USER   - Pushover user key
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Notification title"
+        required: true
+        type: string
+      message:
+        description: "Notification message (full post text)"
+        required: true
+        type: string
+      url:
+        description: "Facebook post URL (tap target)"
+        required: true
+        type: string
+      priority:
+        description: "Pushover priority (-2..2; 1 = high)"
+        required: false
+        default: "1"
+        type: string
+
+permissions: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send Pushover notification
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+          TITLE: ${{ inputs.title }}
+          MESSAGE: ${{ inputs.message }}
+          URL: ${{ inputs.url }}
+          PRIORITY: ${{ inputs.priority }}
+        run: |
+          response=$(curl -sS --max-time 20 \
+            --form-string "token=${PUSHOVER_TOKEN}" \
+            --form-string "user=${PUSHOVER_USER}" \
+            --form-string "title=${TITLE}" \
+            --form-string "message=${MESSAGE}" \
+            --form-string "url=${URL}" \
+            --form-string "url_title=Open Facebook post" \
+            --form-string "priority=${PRIORITY}" \
+            https://api.pushover.net/1/messages.json)
+          echo "Pushover response: ${response}"
+          echo "${response}" | grep -q '"status":1'
